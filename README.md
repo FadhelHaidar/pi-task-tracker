@@ -1,84 +1,123 @@
 # pi-task-tracker
 
-A compact task tracker for the [Pi coding agent](https://github.com/earendil-works/pi): the execution tracker from
-[pi-plannotator-compact](../pi-plannotator-compact), with plan mode, browser review, annotations and the todo-file
-mirror removed.
+pi-task-tracker is an extension for the [Pi coding agent](https://github.com/earendil-works/pi).
+The agent writes the plan. The extension shows the progress above the editor.
 
 ```
 Plan: 1/3 complete
-☐ 2. Extract tracker
-☐ 3. Verify in Pi
+☐ 2. Extract the tracker
+☐ 3. Test the tracker in Pi
 ```
 
-## What it does
+## Requirements
 
-| Surface | Behavior |
-| --- | --- |
-| `tasks` tool | The agent publishes the whole task list in one call; steps are numbered from 1 in list order. |
-| Progress widget | Above the editor. **Compact** (default): count, up to three pending steps, hidden-step count. **Full**: every step, completed rows checked and muted. |
-| Footer status | `📋 2/5` for as long as the list is non-empty, including in `off` mode. |
-| `[DONE:n]` markers | Tick finished steps in an assistant reply without resending the list. |
-| `/task-tracker` | `off`, `compact`, `full`, `toggle`, `status`. |
-| **[Alt+O](#)** | Cycles `off → compact → full → off`. |
-Mode is persisted to `~/.pi/agent/pi-task-track.json` (override the path with `PI_TASK_TRACK_CONFIG`).
-Task state is stored in the session as a `pi-task-track` custom entry, so it survives `/reload`, resume and branch
-switches without entering the model's context.
+pi-task-tracker needs the Pi coding agent. It uses the packages that Pi supplies. You do not install other packages.
 
 ## Install
 
-Local checkout:
+Type this command:
 
 ```bash
-pi install ~/extensions-pi/pi-task-tracker
-# or load it for one run:
-pi -e ~/extensions-pi/pi-task-tracker/index.ts
+pi install git:github.com/FadhelHaidar/pi-task-tracker
 ```
 
-Restart Pi or run `/reload` afterwards. Remove with `pi remove ~/extensions-pi/pi-task-tracker`.
+Then restart Pi. Or type `/reload`.
 
-### Coexistence with another todo extension
-
-This package registers the `tasks` tool only. If you also run
-[`@99percentpeople/pi-todo`](https://www.npmjs.com/package/@99percentpeople/pi-todo), the model sees **two** task
-tools and Pi renders **two** widgets above the editor. Pick one:
+The full URL does the same job:
 
 ```bash
+pi install https://github.com/FadhelHaidar/pi-task-tracker
+```
+
+To try the extension for one run only, type:
+
+```bash
+pi -e git:github.com/FadhelHaidar/pi-task-tracker
+```
+
+## Use
+
+The agent calls the `tasks` tool before work with three or more steps. The task list then appears above the editor.
+The agent marks a finished step with a `[DONE:n]` marker in its reply. The list changes immediately.
+
+The extension saves the list in your session. The list comes back after `/reload`, after a resume, or after you move to
+another branch.
+
+### Modes
+
+| Mode | The widget shows |
+| --- | --- |
+| `off` | No widget. The footer count stays. |
+| `compact` | The count and up to three open steps. This is the default mode. |
+| `full` | All steps. A finished step has a check mark and a dim color. |
+
+### Commands and keys
+
+| Command or key | Result |
+| --- | --- |
+| `/task-tracker status` | Shows the current mode and the count. |
+| `/task-tracker off` | Sets the mode to `off`. |
+| `/task-tracker compact` | Sets the mode to `compact`. |
+| `/task-tracker full` | Sets the mode to `full`. |
+| `/task-tracker on` | Sets the mode to `compact`. |
+| `/task-tracker toggle` | Sets the next mode. |
+| <kbd>Alt</kbd> + <kbd>O</kbd> | Sets the next mode in this order: `off`, `compact`, `full`, `off`. |
+
+If you do not write a mode after `/task-tracker`, the command sets the next mode.
+
+### The footer count
+
+The extension shows `📋 2/5` in the footer while the task list is not empty. The count stays in all modes, also in `off`
+mode. Thus you always know that a plan is active.
+
+## Settings
+
+The extension saves the mode in this file:
+
+```
+~/.pi/agent/pi-task-track.json
+```
+
+```json
+{
+  "widgetMode": "compact"
+}
+```
+
+Use one of these values: `off`, `compact`, `full`.
+
+If the file is not there, or the value is not correct, the extension uses `compact`.
+
+To use a different file, set the environment variable `PI_TASK_TRACK_CONFIG` to the full path of the file.
+
+## Update
+
+Type this command:
+
+```bash
+pi update git:github.com/FadhelHaidar/pi-task-tracker
+```
+
+## Remove
+
+Type this command:
+
+```bash
+pi remove git:github.com/FadhelHaidar/pi-task-tracker
+```
+
+## Troubleshooting
+
+### Two task widgets appear
+
+You have a different task extension installed. Pi shows the widget of each extension. Remove one of them:
+
+```bash
+pi list
 pi remove npm:@99percentpeople/pi-todo
 ```
 
-## The tool
+### The mode is not saved
 
-```ts
-tasks({
-  tasks: [
-    { text: "Inspect the repo" },          // pending
-    { text: "Extract the tracker", done: true },
-  ],
-})
-```
-
-The list is authoritative on every call: include the tasks to keep, in plan order; omitted tasks are deleted; `[]`
-clears the tracker. Steps are renumbered from 1 each call, which is also how `[DONE:n]` refers to them.
-
-The agent is instructed to call `tasks` before 3+ step work, tick steps with `[DONE:n]` as they finish, and set
-`done: true` only after implementation and verification.
-
-## What was removed
-
-Everything that was not the tracker: planning phase and plan-file review, the browser review server, annotations,
-review/annotate commands, the `plannotator` tool, auto-reload/keymap fixes, and the `.pi/todos` provider mirror.
-Leftovers kept on purpose: the compact/full renderer, the three-pending-row window, the footer count that outlives
-the widget, and the off → compact → full cycle (moved from Alt+T to Alt+O).
-
-## Development
-
-```bash
-bun test          # 35 tests: model, renderer, tool wiring, modes, restore
-bun run typecheck # tsc --noEmit
-```
-
-Layout: `tracker.ts` (model + widget, no Pi runtime state), `config.ts` (mode preference), `index.ts` (tool, events,
-commands).
-
-`node_modules/@earendil-works/*` and `typebox` are symlinks to the globally installed Pi packages in this checkout, so
-no install step is needed locally; a published package resolves them as peer dependencies.
+Pi cannot write to `~/.pi/agent`. The new mode applies to the current session only. Make sure that you can write to
+`~/.pi/agent/pi-task-track.json`.
