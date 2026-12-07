@@ -1,0 +1,28 @@
+# Attribution and provenance
+
+## Original project
+
+This extension is derived from [backnotprop/plannotator](https://github.com/backnotprop/plannotator)
+through the standalone extraction
+[FadhelHaidar/pi-plannotator-compact](https://github.com/FadhelHaidar/pi-plannotator-compact).
+The original project and its Pi extension are licensed MIT OR Apache-2.0. This
+repository distributes the extracted tracker under the MIT terms, with the
+original copyright preserved in LICENSE.
+
+## Source lineage
+
+1. `FadhelHaidar/plannotator`, branch `compact-plan-tracker`, commit
+   `cd97439a0b578c070f098813ff1c973c914cbfbd`: compact tracker and keybinding
+   customizations on top of upstream Plannotator.
+2. `FadhelHaidar/pi-plannotator-compact`: standalone Pi-only extraction of that
+   branch.
+3. `FadhelHaidar/pi-task-tracker`: the execution tracker from that extraction,
+   standalone. Plan mode, browser review, annotations and the todo-file mirror
+   are removed.
+
+## Scope
+
+The files here are the tracker, its configuration and its tests. Third-party
+dependencies retain their own licenses. This repository is maintained
+independently; it needs neither the Plannotator checkout nor the
+`@fadhelhaidar/pi-plannotator-compact` package.
