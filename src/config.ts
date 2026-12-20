@@ -5,10 +5,16 @@
  * Pi's own agent files so it is per-machine but session-independent, matching
  * how Plannotator persisted `piProgressWidgetMode` in its config file.
  */
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
-import { TRACKER_MODE_ORDER, type TrackerMode } from "./tracker.ts";
+
+/** Widget layouts. `off` hides the widget entirely (footer count stays). */
+export type WidgetMode = "compact" | "full";
+export type TrackerMode = WidgetMode | "off";
+
+/** Mode order for the /task-tracker cycle and the Alt+O shortcut. */
+export const TRACKER_MODE_ORDER: ReadonlyArray<TrackerMode> = ["off", "compact", "full"];
 
 export interface TrackerConfig {
 	widgetMode: TrackerMode;
@@ -51,6 +57,11 @@ export function saveTrackerConfig(config: TrackerConfig, path: string = getTrack
 		renameSync(tempPath, path);
 		return true;
 	} catch {
+		try {
+			rmSync(tempPath, { force: true });
+		} catch {
+			// Best-effort cleanup; never turn a save failure into a throw.
+		}
 		return false;
 	}
 }

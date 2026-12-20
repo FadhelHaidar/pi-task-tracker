@@ -20,13 +20,11 @@
   ],
   "pi": {
     "extensions": [
-      "./index.ts"
+      "./src/index.ts"
     ]
   },
   "files": [
-    "index.ts",
-    "tracker.ts",
-    "config.ts",
+    "src",
     "README.md",
     "LICENSE",
     "NOTICE"

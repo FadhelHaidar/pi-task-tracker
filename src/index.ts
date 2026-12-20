@@ -9,28 +9,23 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Key } from "@earendil-works/pi-tui";
 import { type Static, Type } from "typebox";
-import { loadTrackerConfig, saveTrackerConfig } from "./config.ts";
+import { loadTrackerConfig, saveTrackerConfig, TRACKER_MODE_ORDER, type TrackerMode } from "./config.ts";
 import {
-	createProgressWidget,
 	formatRemainingTasks,
 	formatTaskCounts,
 	markCompletedSteps,
 	normalizeTasks,
-	renderProgressLines,
+	sanitizeTasks,
 	taskDisplayText,
-	TRACKER_MODE_ORDER,
 	type TaskItem,
-	type TrackerMode,
-} from "./tracker.ts";
+} from "./tasks.ts";
+import { createProgressWidget, PLAIN_THEME, renderProgressLines } from "./widget.ts";
 
 const WIDGET_KEY = "pi-task-track";
 const STATUS_KEY = "pi-task-track";
 const STATE_ENTRY = "pi-task-track";
 const TOOL_NAME = "tasks";
 const MAX_TASKS = 50;
-
-/** Widget rendering without a theme, for RPC front ends that take plain lines. */
-const PLAIN_THEME = { fg: (_color: string, text: string) => text };
 
 const TaskSchema = Type.Object({
 	text: Type.String({
@@ -67,17 +62,6 @@ function getAssistantMessageText(message: unknown): string | null {
 		.map((block) => block.text)
 		.join("\n");
 	return text.trim() ? text : null;
-}
-
-/** Persisted state is untrusted input: rebuild the list from known fields only. */
-function sanitizeTasks(value: unknown): TaskItem[] {
-	if (!Array.isArray(value)) return [];
-	return value.flatMap((raw, index) => {
-		if (typeof raw !== "object" || raw === null) return [];
-		const text = (raw as { text?: unknown }).text;
-		if (typeof text !== "string" || !text.trim()) return [];
-		return [{ step: index + 1, text: text.trim(), completed: (raw as { completed?: unknown }).completed === true }];
-	});
 }
 
 function formatTaskChange(items: ReadonlyArray<TaskItem>): string {
@@ -205,7 +189,7 @@ export default function taskTrackExtension(pi: ExtensionAPI): void {
 	});
 
 	pi.registerCommand("task-tracker", {
-		description: "Task tracker mode: off, compact (default), full, toggle, or status",
+		description: "Task tracker mode: off, compact (default), full, on, toggle, or status",
 		handler: async (args, ctx) => {
 			const action = args.trim() || "toggle";
 			if (action === "status") {
@@ -224,7 +208,7 @@ export default function taskTrackExtension(pi: ExtensionAPI): void {
 				setMode(action, ctx);
 				return;
 			}
-			ctx.ui.notify("Usage: /task-tracker [off|compact|full|toggle|status]", "warning");
+			ctx.ui.notify("Usage: /task-tracker [off|compact|full|on|toggle|status]", "warning");
 		},
 	});
 

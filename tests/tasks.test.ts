@@ -1,26 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import {
-	COMPACT_PENDING_ROWS,
-	createProgressWidget,
 	extractDoneSteps,
 	formatRemainingTasks,
 	formatTaskCounts,
 	markCompletedSteps,
 	normalizeTasks,
-	renderProgressLines,
+	sanitizeTasks,
 	taskDisplayText,
 	type TaskItem,
-} from "./tracker.ts";
-
-/** Uncolored theme stub: assertions read the plain text. */
-const plainTheme = { fg: (_color: string, text: string) => text };
+} from "../src/tasks.ts";
 
 function tasks(...spec: Array<[string, boolean?]>): TaskItem[] {
 	return normalizeTasks(spec.map(([text, done]) => ({ text, done })));
-}
-
-function stripAnsi(line: string): string {
-	return line.replace(/\x1b\[[0-9;]*m/g, "");
 }
 
 describe("normalizeTasks", () => {
@@ -37,6 +28,29 @@ describe("normalizeTasks", () => {
 
 	test("empty list stays empty", () => {
 		expect(normalizeTasks([])).toEqual([]);
+	});
+});
+
+describe("sanitizeTasks", () => {
+	test("keeps valid entries, trims text, renumbers from 1, and defaults completed to false", () => {
+		expect(
+			sanitizeTasks([
+				{ text: "  kept  " },
+				{ text: "   " },
+				null,
+				{ text: "done", completed: true },
+				{ text: "truthy", completed: "yes" },
+			]),
+		).toEqual([
+			{ step: 1, text: "kept", completed: false },
+			{ step: 2, text: "done", completed: true },
+			{ step: 3, text: "truthy", completed: false },
+		]);
+	});
+
+	test("returns an empty list for non-array input", () => {
+		expect(sanitizeTasks(null)).toEqual([]);
+		expect(sanitizeTasks({ text: "nope" })).toEqual([]);
 	});
 });
 
@@ -85,62 +99,5 @@ describe("[DONE:n] markers", () => {
 		expect(markCompletedSteps("[DONE:9]", items)).toBe(false);
 		expect(markCompletedSteps("[DONE:1]", items)).toBe(false);
 		expect(markCompletedSteps("nothing to report", items)).toBe(false);
-	});
-});
-
-describe("renderProgressLines", () => {
-	test("compact: header, up to three pending rows, hidden count", () => {
-		const items = tasks(["done", true], ["two"], ["three"], ["four"], ["five"]);
-		const lines = renderProgressLines(items, plainTheme, "compact");
-		expect(lines).toEqual([
-			"Plan: 1/5 complete",
-			`☐ 2. two`,
-			`☐ 3. three`,
-			`☐ 4. four`,
-			`… 1 more pending`,
-		]);
-		expect(COMPACT_PENDING_ROWS).toBe(3);
-	});
-
-	test("compact hides completed rows entirely", () => {
-		const lines = renderProgressLines(tasks(["a", true], ["b", true], ["c"]), plainTheme, "compact");
-		expect(lines).toEqual(["Plan: 2/3 complete", "☐ 3. c"]);
-	});
-
-	test("full: every step in order, completed rows checked", () => {
-		const lines = renderProgressLines(tasks(["a", true], ["b"]), plainTheme, "full");
-		expect(lines).toEqual(["Plan: 1/2 complete", "☑ 1. a", "☐ 2. b"]);
-	});
-
-	test("collapses newlines and tabs in task text", () => {
-		const lines = renderProgressLines(normalizeTasks([{ text: "a\nb\tc" }]), plainTheme, "compact");
-		expect(lines[1]).toBe("☐ 1. a b c");
-	});
-
-	test("empty list renders nothing", () => {
-		expect(renderProgressLines([], plainTheme, "compact")).toEqual([]);
-	});
-});
-
-describe("createProgressWidget", () => {
-	test("renders snapshot rows for a width", () => {
-		const widget = createProgressWidget(tasks(["a"]), plainTheme, "compact");
-		expect(widget.render(60)).toEqual(["Plan: 0/1 complete", "☐ 1. a"]);
-	});
-
-	test("never exceeds the supplied width", () => {
-		const widget = createProgressWidget(tasks(["a very long task subject that will not fit"]), plainTheme, "full");
-		for (const line of widget.render(24)) {
-			expect(stripAnsi(line).length).toBeLessThanOrEqual(24);
-		}
-	});
-
-	test("returns no rows for zero width or an empty list", () => {
-		expect(createProgressWidget(tasks(["a"]), plainTheme, "compact").render(0)).toEqual([]);
-		expect(createProgressWidget([], plainTheme, "full").render(80)).toEqual([]);
-	});
-
-	test("invalidate exists so the widget satisfies the component contract", () => {
-		expect(() => createProgressWidget(tasks(["a"]), plainTheme, "compact").invalidate()).not.toThrow();
 	});
 });

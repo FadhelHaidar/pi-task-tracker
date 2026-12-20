@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import taskTrackExtension from "./index.ts";
+import taskTrackExtension from "../src/index.ts";
 
 /** Minimal stand-in for ExtensionAPI: records registrations, replays handlers. */
 function createFakePi() {
@@ -244,7 +244,7 @@ describe("mode control", () => {
 		expect(h.lastNotice()?.message).toContain("compact (no tasks)");
 
 		await h.commands.get("task-tracker").handler("bogus", h.ctx);
-		expect(h.lastNotice()?.message).toContain("Usage: /task-tracker");
+		expect(h.lastNotice()?.message).toBe("Usage: /task-tracker [off|compact|full|on|toggle|status]");
 	});
 
 	test("a saved mode is honoured by the next instance", async () => {
